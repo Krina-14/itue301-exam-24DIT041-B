@@ -1,20 +1,4 @@
-// Status colour map matching The Dispatch Office design system palette.
-const STATUS_COLORS = {
-  booked: '#F2B632',
-  'in-transit': '#E8833A',
-  'out-for-delivery': '#6B3A5B',
-  delivered: '#2F6B4F',
-  cancelled: '#9A8F83',
-};
-
-// Ensures accessible text contrast on every status pill background.
-const STATUS_TEXT_COLORS = {
-  booked: '#2B1D14',
-  'in-transit': '#2B1D14',
-  'out-for-delivery': '#F4EBDD',
-  delivered: '#F4EBDD',
-  cancelled: '#2B1D14',
-};
+import { STATUS_COLORS, STATUS_TEXT_COLORS } from '../utils/parcelFlow';
 
 // Presentational luggage-tag parcel card; performs zero API calls.
 export default function ParcelCard({

@@ -1,16 +1,16 @@
 import { Navigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { homeFor, useAuth } from '../context/AuthContext';
 
-// Blocks unauthenticated access (redirect '/') and optional role mismatches (redirect '/my-parcels').
-export default function ProtectedRoute({ children, requiredRole }) {
+// Guards private routes: unauthenticated -> '/', mismatched role -> homeFor(role).
+export default function ProtectedRoute({ children, allowedRoles }) {
   const { token, role } = useAuth();
 
   if (!token) {
     return <Navigate to="/" replace />;
   }
 
-  if (requiredRole && role !== requiredRole) {
-    return <Navigate to="/my-parcels" replace />;
+  if (allowedRoles && !allowedRoles.includes(role)) {
+    return <Navigate to={homeFor(role)} replace />;
   }
 
   return children;

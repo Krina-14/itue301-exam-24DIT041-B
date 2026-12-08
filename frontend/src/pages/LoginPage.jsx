@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { gsap, useGSAP, prefersReducedMotion } from '../utils/gsapSetup';
-import { useAuth } from '../context/AuthContext';
+import { homeFor, useAuth } from '../context/AuthContext';
 import { loginRequest, registerRequest } from '../api/client';
 import StampBadge from '../components/StampBadge';
 import RouteJourney from '../components/RouteJourney';
@@ -31,8 +31,10 @@ const DISPATCH_NOTES = [
 export default function LoginPage() {
   const pageRef = useRef(null);
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { token, role, login, logout } = useAuth();
 
+  // UI helper tabs: 'customer' (login/register) or 'staff' (agent/admin login only).
+  const [accountTab, setAccountTab] = useState('customer');
   const [isRegister, setIsRegister] = useState(false);
   const [form, setForm] = useState({
     name: '',
@@ -47,7 +49,7 @@ export default function LoginPage() {
   // Run headline mask reveal on load and stagger feature notes on scroll.
   useGSAP(
     () => {
-      if (prefersReducedMotion()) {
+      if (token || prefersReducedMotion()) {
         return;
       }
 
@@ -82,12 +84,25 @@ export default function LoginPage() {
         },
       });
     },
-    { scope: pageRef }
+    { scope: pageRef, dependencies: [token] }
   );
+
+  // Redirect already-authenticated users straight to their role's home desk.
+  if (token) {
+    return <Navigate to={homeFor(role)} replace />;
+  }
 
   function handleChange(e) {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
+  }
+
+  function switchAccountTab(tab) {
+    setAccountTab(tab);
+    setError('');
+    if (tab === 'staff') {
+      setIsRegister(false);
+    }
   }
 
   async function handleSubmit(e) {
@@ -96,7 +111,7 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      if (isRegister) {
+      if (accountTab === 'customer' && isRegister) {
         await registerRequest({
           name: form.name,
           email: form.email,
@@ -105,21 +120,36 @@ export default function LoginPage() {
         });
       }
 
-      // Authenticate and persist { token, customer, role } in AuthContext.
       const data = await loginRequest({
         email: form.email,
         password: form.password,
       });
 
+      const serverRole = data.customer?.role;
+
+      // Enforce tab/role consistency so staff and customer desks stay clear.
+      if (accountTab === 'staff' && serverRole === 'customer') {
+        logout();
+        setError('This account is not a staff account');
+        return;
+      }
+      if (accountTab === 'customer' && (serverRole === 'agent' || serverRole === 'admin')) {
+        logout();
+        setError('Please use the Staff tab');
+        return;
+      }
+
       setSlamKey((prev) => prev + 1);
       login(data);
-      navigate('/my-parcels');
+      navigate(homeFor(serverRole));
     } catch (err) {
       setError(err.message || 'Authentication failed. Please check your details.');
     } finally {
       setLoading(false);
     }
   }
+
+  const showRegisterFields = accountTab === 'customer' && isRegister;
 
   return (
     <main ref={pageRef} className="page-shell">
@@ -153,7 +183,7 @@ export default function LoginPage() {
         </div>
 
         {/* Stamped ticket login/register card */}
-        <section className="ticket-card" aria-label="Customer dispatch ticket">
+        <section className="ticket-card" aria-label="Dispatch ticket authentication">
           <span className="tape-strip" aria-hidden="true" />
 
           <div
@@ -176,46 +206,94 @@ export default function LoginPage() {
                   margin: '0.15rem 0 0',
                 }}
               >
-                {isRegister ? 'Open Counter Account' : 'Sign Dispatch Slip'}
+                {accountTab === 'staff'
+                  ? 'Staff Counter Sign In'
+                  : showRegisterFields
+                    ? 'Open Counter Account'
+                    : 'Sign Dispatch Slip'}
               </h2>
             </div>
 
             <StampBadge
-              text={isRegister ? 'NEW SENDER' : 'COUNTER'}
-              color="var(--stamp)"
+              text={accountTab === 'staff' ? 'STAFF' : showRegisterFields ? 'NEW SENDER' : 'COUNTER'}
+              color={accountTab === 'staff' ? 'var(--plum)' : 'var(--stamp)'}
               rotate={-6}
               slamKey={slamKey}
             />
           </div>
 
-          {/* Toggle between Login and Register modes */}
-          <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1.2rem' }}>
-            <button
-              type="button"
-              className={`btn ${!isRegister ? 'btn--stamp' : 'btn--paper'}`}
-              style={{ flex: 1, padding: '0.55rem', fontSize: '0.78rem' }}
-              onClick={() => {
-                setIsRegister(false);
-                setError('');
-              }}
-            >
-              Login
-            </button>
-            <button
-              type="button"
-              className={`btn ${isRegister ? 'btn--stamp' : 'btn--paper'}`}
-              style={{ flex: 1, padding: '0.55rem', fontSize: '0.78rem' }}
-              onClick={() => {
-                setIsRegister(true);
-                setError('');
-              }}
-            >
-              Register
-            </button>
+          {/* Segmented control: Sign in as CUSTOMER vs STAFF */}
+          <div style={{ marginBottom: '0.95rem' }}>
+            <div className="eyebrow" style={{ fontSize: '0.68rem', marginBottom: '0.4rem' }}>
+              Sign in as
+            </div>
+            <div role="tablist" aria-label="Sign in as" style={{ display: 'flex', gap: '0.5rem' }}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={accountTab === 'customer'}
+                className={`btn ${accountTab === 'customer' ? 'btn--forest' : 'btn--paper'}`}
+                style={{ flex: 1, padding: '0.5rem', fontSize: '0.75rem' }}
+                onClick={() => switchAccountTab('customer')}
+              >
+                CUSTOMER
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={accountTab === 'staff'}
+                className={`btn ${accountTab === 'staff' ? 'btn--forest' : 'btn--paper'}`}
+                style={{ flex: 1, padding: '0.5rem', fontSize: '0.75rem' }}
+                onClick={() => switchAccountTab('staff')}
+              >
+                STAFF
+              </button>
+            </div>
           </div>
 
+          {/* Customer tab supports Login + Register; Staff tab is Login only */}
+          {accountTab === 'customer' ? (
+            <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1.1rem' }}>
+              <button
+                type="button"
+                className={`btn ${!isRegister ? 'btn--stamp' : 'btn--paper'}`}
+                style={{ flex: 1, padding: '0.5rem', fontSize: '0.76rem' }}
+                onClick={() => {
+                  setIsRegister(false);
+                  setError('');
+                }}
+              >
+                Login
+              </button>
+              <button
+                type="button"
+                className={`btn ${isRegister ? 'btn--stamp' : 'btn--paper'}`}
+                style={{ flex: 1, padding: '0.5rem', fontSize: '0.76rem' }}
+                onClick={() => {
+                  setIsRegister(true);
+                  setError('');
+                }}
+              >
+                Register
+              </button>
+            </div>
+          ) : (
+            <p
+              className="mono"
+              style={{
+                fontSize: '0.76rem',
+                background: 'var(--paper)',
+                border: '1px dashed var(--ink)',
+                padding: '0.55rem 0.65rem',
+                margin: '0 0 1rem',
+              }}
+            >
+              Agent: agent@swiftparcel.com / Agent@123, Admin: admin@swiftparcel.com / Admin@123
+            </p>
+          )}
+
           <form onSubmit={handleSubmit}>
-            {isRegister && (
+            {showRegisterFields && (
               <>
                 <div className="field-group">
                   <label className="field-label" htmlFor="auth-name">
@@ -260,7 +338,7 @@ export default function LoginPage() {
                 name="email"
                 type="email"
                 className="field-input"
-                placeholder="sender@swiftparcel.com"
+                placeholder={accountTab === 'staff' ? 'agent@swiftparcel.com' : 'sender@swiftparcel.com'}
                 value={form.email}
                 onChange={handleChange}
                 required
@@ -291,7 +369,7 @@ export default function LoginPage() {
             >
               {loading
                 ? 'Stamping…'
-                : isRegister
+                : showRegisterFields
                   ? 'Stamp & Register'
                   : 'Stamp & Sign In'}
             </button>

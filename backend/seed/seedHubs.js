@@ -9,7 +9,7 @@ const connectDB = require('../config/db');
 const Hub = require('../models/Hub');
 const Customer = require('../models/Customer');
 
-// Initial dispatch hubs across Gujarat and Maharashtra; Mumbai is marked non-operational for testing.
+// Initial dispatch hubs across Gujarat and Maharashtra; Mumbai starts non-operational.
 const SEED_HUBS = [
   {
     name: 'Ahmedabad Central Dispatch',
@@ -37,34 +37,60 @@ const SEED_HUBS = [
   },
 ];
 
-// Connects to MongoDB, resets Hubs, and ensures the default dispatch agent exists.
+// Upserts a staff account by email so re-running seed never duplicates users or overwrites live data.
+async function ensureStaffUser({ name, email, password, phone, role }) {
+  const existing = await Customer.findOne({ email });
+  if (existing) {
+    console.log(`${role.toUpperCase()} exists: ${existing.email} (role=${existing.role})`);
+    return existing;
+  }
+
+  const hashedPassword = await bcrypt.hash(password, 10);
+  const created = await Customer.create({
+    name,
+    email,
+    password: hashedPassword,
+    phone,
+    role,
+  });
+  console.log(`Inserted ${role.toUpperCase()}: ${created.email} / ${password}`);
+  return created;
+}
+
+// Idempotently seeds hubs, one delivery agent, and one admin account.
 async function seedDatabase() {
   try {
     await connectDB();
 
-    // Clear existing hubs so re-seeding always produces a clean, predictable list.
-    await Hub.deleteMany({});
-    const insertedHubs = await Hub.insertMany(SEED_HUBS);
-    console.log('Inserted Hubs:', insertedHubs.map((h) => `${h.name} (${h.city} - ${h.pincode}, operational=${h.isOperational})`));
-
-    // Create the default agent account only if it does not already exist.
-    const agentEmail = 'agent@swiftparcel.com';
-    const existingAgent = await Customer.findOne({ email: agentEmail });
-
-    if (existingAgent) {
-      console.log(`Agent already exists: ${existingAgent.email} (role=${existingAgent.role})`);
-    } else {
-      // Hash password before saving so plaintext credentials are never stored.
-      const hashedPassword = await bcrypt.hash('Agent@123', 10);
-      const createdAgent = await Customer.create({
-        name: 'SwiftParcel Agent',
-        email: agentEmail,
-        password: hashedPassword,
-        phone: '9876543210',
-        role: 'agent',
-      });
-      console.log(`Inserted Agent: ${createdAgent.email} (role=${createdAgent.role})`);
+    // Upsert each hub by name so existing Hub _ids referenced by parcels remain intact.
+    const hubSummaries = [];
+    for (const hubData of SEED_HUBS) {
+      const hub = await Hub.findOneAndUpdate(
+        { name: hubData.name },
+        { $setOnInsert: hubData },
+        { upsert: true, new: true }
+      );
+      hubSummaries.push(`${hub.name} (${hub.city} - ${hub.pincode}, operational=${hub.isOperational})`);
     }
+    console.log('Seeded Hubs (idempotent):', hubSummaries);
+
+    await ensureStaffUser({
+      name: 'SwiftParcel Agent',
+      email: 'agent@swiftparcel.com',
+      password: 'Agent@123',
+      phone: '9876543210',
+      role: 'agent',
+    });
+
+    await ensureStaffUser({
+      name: 'SwiftParcel Admin',
+      email: 'admin@swiftparcel.com',
+      password: 'Admin@123',
+      phone: '9876543211',
+      role: 'admin',
+    });
+
+    console.log('Demo Staff Credentials -> Agent: agent@swiftparcel.com / Agent@123 | Admin: admin@swiftparcel.com / Admin@123');
 
     await mongoose.connection.close();
     process.exit(0);

@@ -653,3 +653,79 @@ svg {
   max-width: 540px;
   text-align: center;
 }
+
+/* Dispatch Desk counts strip */
+.counts-strip {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 720px) {
+  .counts-strip {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+.count-chip {
+  background: var(--paper-2);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  padding: 0.75rem 0.9rem;
+}
+
+/* Agent toolbar & hubs grid */
+.desk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  align-items: flex-end;
+}
+
+.hubs-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+@media (min-width: 720px) {
+  .hubs-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Responsive Dispatch Ledger table (CustomersPage) */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 2px solid var(--ink);
+  box-shadow: var(--shadow-hard);
+  background: var(--paper-2);
+  margin-top: 1.5rem;
+}
+
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 560px;
+}
+
+.ledger-table th,
+.ledger-table td {
+  text-align: left;
+  padding: 0.8rem 0.9rem;
+  border-bottom: 1px dashed var(--ink);
+  font-size: 0.92rem;
+}
+
+.ledger-table th {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background: var(--kraft);
+  border-bottom: 2px solid var(--ink);
+}

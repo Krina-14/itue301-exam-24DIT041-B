@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-// Top navigation bar using client-side <Link> transitions and role-aware links.
+// Top navigation bar tailored by role: logged-out, customer, agent, or admin.
 export default function NavBar() {
   const { token, role, customer, logout } = useAuth();
   const location = useLocation();
@@ -27,24 +27,52 @@ export default function NavBar() {
         </Link>
 
         <nav className="nav-links" aria-label="Primary navigation">
-          <Link to="/book" className={linkClass('/book')}>
-            Book
-          </Link>
-          <Link to="/my-parcels" className={linkClass('/my-parcels')}>
-            My Parcels
-          </Link>
-
-          {/* Agent workspace link appears only for authenticated dispatch agents */}
-          {role === 'agent' && (
-            <Link to="/agent" className={linkClass('/agent')}>
-              Agent
+          {!token && (
+            <Link to="/" className={linkClass('/')}>
+              Login
             </Link>
           )}
 
-          {token ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          {/* Customer-only links */}
+          {token && role === 'customer' && (
+            <>
+              <Link to="/book" className={linkClass('/book')}>
+                Book
+              </Link>
+              <Link to="/my-parcels" className={linkClass('/my-parcels')}>
+                My Parcels
+              </Link>
+            </>
+          )}
+
+          {/* Staff links (agent and admin) */}
+          {token && (role === 'agent' || role === 'admin') && (
+            <Link to="/agent" className={linkClass('/agent')}>
+              Agent Desk
+            </Link>
+          )}
+
+          {/* Admin-only directory link */}
+          {token && role === 'admin' && (
+            <Link to="/customers" className={linkClass('/customers')}>
+              Customers
+            </Link>
+          )}
+
+          {token && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
               <span className="eyebrow" style={{ fontSize: '0.72rem' }}>
-                {customer?.name || role}
+                {customer?.name || 'User'}
+              </span>
+              <span
+                className="stamp-badge"
+                style={{
+                  fontSize: '0.64rem',
+                  padding: '0.18rem 0.45rem',
+                  color: role === 'admin' ? 'var(--plum)' : role === 'agent' ? 'var(--forest)' : 'var(--ink)',
+                }}
+              >
+                {String(role || 'customer').toUpperCase()}
               </span>
               <button
                 type="button"
@@ -55,10 +83,6 @@ export default function NavBar() {
                 Logout
               </button>
             </div>
-          ) : (
-            <Link to="/" className={linkClass('/')}>
-              Login
-            </Link>
           )}
         </nav>
       </div>

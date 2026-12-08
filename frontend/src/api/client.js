@@ -56,3 +56,23 @@ export function fetchMyParcels(token) {
 export function cancelParcelRequest(parcelId, token) {
   return request(`/parcels/${parcelId}/cancel`, { method: 'PATCH', token });
 }
+
+export function fetchAllParcels(token) {
+  return request('/parcels', { token });
+}
+
+export function updateParcelStatusRequest(parcelId, status, token) {
+  return request(`/parcels/${parcelId}/status`, {
+    method: 'PATCH',
+    body: { status },
+    token,
+  });
+}
+
+export function toggleHubRequest(hubId, token) {
+  return request(`/hubs/${hubId}`, { method: 'PATCH', token });
+}
+
+export function fetchCustomers(token) {
+  return request('/customers', { token });
+}

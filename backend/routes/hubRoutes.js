@@ -8,7 +8,7 @@ const router = express.Router();
 // Public endpoint to fetch available dispatch hubs.
 router.get('/', listHubs);
 
-// Agent-only endpoint to toggle a hub between operational and non-operational.
-router.patch('/:id', authGuard, authorize('agent'), toggleHubOperational);
+// Staff-only endpoint (agent or admin) to toggle a hub between operational and closed.
+router.patch('/:id', authGuard, authorize('agent', 'admin'), toggleHubOperational);
 
 module.exports = router;

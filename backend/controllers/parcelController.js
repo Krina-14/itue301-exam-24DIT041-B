@@ -61,6 +61,29 @@ async function createParcel(req, res, next) {
   }
 }
 
+// Fetches all parcels across all customers for agents and admins, newest first.
+async function getAllParcels(req, res, next) {
+  try {
+    const filter = {};
+    if (req.query.status) {
+      filter.status = req.query.status;
+    }
+
+    const parcels = await Parcel.find(filter)
+      .sort({ createdAt: -1 })
+      .populate('originHubId', 'name city')
+      .populate('customerId', 'name email phone');
+
+    return res.status(200).json({
+      success: true,
+      count: parcels.length,
+      parcels,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 // Fetches all parcels belonging to the authenticated customer, newest first.
 async function getMyParcels(req, res, next) {
   try {
@@ -147,6 +170,7 @@ async function updateParcelStatus(req, res, next) {
     parcel.status = status;
     await parcel.save();
     await parcel.populate('originHubId', 'name city');
+    await parcel.populate('customerId', 'name email phone');
 
     return res.status(200).json({
       success: true,
@@ -159,6 +183,7 @@ async function updateParcelStatus(req, res, next) {
 
 module.exports = {
   createParcel,
+  getAllParcels,
   getMyParcels,
   cancelParcel,
   updateParcelStatus,

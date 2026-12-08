@@ -9,8 +9,9 @@ import LoginPage from './pages/LoginPage';
 import BookParcelPage from './pages/BookParcelPage';
 import MyParcelsPage from './pages/MyParcelsPage';
 
-// Lazy-loaded AgentPanel emits its own separate JS bundle chunk.
+// Lazy-loaded staff pages emit separate JS bundle chunks.
 const AgentPanel = React.lazy(() => import('./pages/AgentPanel'));
+const CustomersPage = React.lazy(() => import('./pages/CustomersPage'));
 
 export default function App() {
   // Initialize Lenis smooth scrolling synced to GSAP ScrollTrigger unless reduced motion is set.
@@ -48,7 +49,7 @@ export default function App() {
           <Route
             path="/book"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['customer']}>
                 <BookParcelPage />
               </ProtectedRoute>
             }
@@ -56,7 +57,7 @@ export default function App() {
           <Route
             path="/my-parcels"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['customer']}>
                 <MyParcelsPage />
               </ProtectedRoute>
             }
@@ -64,7 +65,7 @@ export default function App() {
           <Route
             path="/agent"
             element={
-              <ProtectedRoute requiredRole="agent">
+              <ProtectedRoute allowedRoles={['agent', 'admin']}>
                 <Suspense
                   fallback={
                     <main className="page-shell">
@@ -75,6 +76,24 @@ export default function App() {
                   }
                 >
                   <AgentPanel />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/customers"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <Suspense
+                  fallback={
+                    <main className="page-shell">
+                      <div className="dispatch-card mono" role="status">
+                        Loading customer ledger…
+                      </div>
+                    </main>
+                  }
+                >
+                  <CustomersPage />
                 </Suspense>
               </ProtectedRoute>
             }

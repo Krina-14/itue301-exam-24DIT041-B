@@ -2,6 +2,11 @@ import { createContext, useContext, useState } from 'react';
 
 const STORAGE_KEY = 'swiftparcel_auth';
 
+// Maps a user role to its default landing route after sign-in or unauthorized redirect.
+export function homeFor(role) {
+  return role === 'agent' || role === 'admin' ? '/agent' : '/my-parcels';
+}
+
 // Reads persisted auth state synchronously on initial load so ProtectedRoute avoids redirect flicker.
 function loadStoredAuth() {
   try {
