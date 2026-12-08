@@ -1,5 +1,8 @@
 import { useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { gsap, useGSAP, prefersReducedMotion } from '../utils/gsapSetup';
+import { useAuth } from '../context/AuthContext';
+import { loginRequest, registerRequest } from '../api/client';
 import StampBadge from '../components/StampBadge';
 import RouteJourney from '../components/RouteJourney';
 
@@ -27,6 +30,9 @@ const DISPATCH_NOTES = [
 // Landing & authentication page featuring the stamped ticket form and GSAP ScrollTrigger story.
 export default function LoginPage() {
   const pageRef = useRef(null);
+  const navigate = useNavigate();
+  const { login } = useAuth();
+
   const [isRegister, setIsRegister] = useState(false);
   const [form, setForm] = useState({
     name: '',
@@ -34,8 +40,9 @@ export default function LoginPage() {
     phone: '',
     password: '',
   });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [slamKey, setSlamKey] = useState(0);
-  const [stubNotice, setStubNotice] = useState('');
 
   // Run headline mask reveal on load and stagger feature notes on scroll.
   useGSAP(
@@ -83,17 +90,35 @@ export default function LoginPage() {
     setForm((prev) => ({ ...prev, [name]: value }));
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    const mode = isRegister ? 'register' : 'login';
-    // API wiring happens in Task 2; log payload and trigger rubber-stamp slam for feedback.
-    console.log(`[Task 1 stub] ${mode} submit:`, form);
-    setSlamKey((prev) => prev + 1);
-    setStubNotice(
-      isRegister
-        ? 'Registration slip stamped locally (API wiring arrives in Task 2).'
-        : 'Counter ticket stamped locally (API wiring arrives in Task 2).'
-    );
+    setError('');
+    setLoading(true);
+
+    try {
+      if (isRegister) {
+        await registerRequest({
+          name: form.name,
+          email: form.email,
+          phone: form.phone,
+          password: form.password,
+        });
+      }
+
+      // Authenticate and persist { token, customer, role } in AuthContext.
+      const data = await loginRequest({
+        email: form.email,
+        password: form.password,
+      });
+
+      setSlamKey((prev) => prev + 1);
+      login(data);
+      navigate('/my-parcels');
+    } catch (err) {
+      setError(err.message || 'Authentication failed. Please check your details.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -171,7 +196,7 @@ export default function LoginPage() {
               style={{ flex: 1, padding: '0.55rem', fontSize: '0.78rem' }}
               onClick={() => {
                 setIsRegister(false);
-                setStubNotice('');
+                setError('');
               }}
             >
               Login
@@ -182,7 +207,7 @@ export default function LoginPage() {
               style={{ flex: 1, padding: '0.55rem', fontSize: '0.78rem' }}
               onClick={() => {
                 setIsRegister(true);
-                setStubNotice('');
+                setError('');
               }}
             >
               Register
@@ -258,15 +283,24 @@ export default function LoginPage() {
               />
             </div>
 
-            <button type="submit" className="btn" style={{ width: '100%', marginTop: '0.4rem' }}>
-              {isRegister ? 'Stamp & Register' : 'Stamp & Sign In'}
+            <button
+              type="submit"
+              className="btn"
+              style={{ width: '100%', marginTop: '0.4rem' }}
+              disabled={loading}
+            >
+              {loading
+                ? 'Stamping…'
+                : isRegister
+                  ? 'Stamp & Register'
+                  : 'Stamp & Sign In'}
             </button>
           </form>
 
-          {stubNotice && (
-            <p className="mono" style={{ fontSize: '0.8rem', marginTop: '0.9rem', color: 'var(--forest)' }}>
-              {stubNotice}
-            </p>
+          {error && (
+            <div className="error-stamp" role="alert">
+              <strong>COUNTER REJECTION:</strong> {error}
+            </div>
           )}
         </section>
       </section>

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import Lenis from 'lenis';
 import { gsap, ScrollTrigger, prefersReducedMotion } from './utils/gsapSetup';
@@ -8,8 +8,9 @@ import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import BookParcelPage from './pages/BookParcelPage';
 import MyParcelsPage from './pages/MyParcelsPage';
-// Normal static import for Task 1 so bundle size can be measured before lazy conversion in Task 2.
-import AgentPanel from './pages/AgentPanel';
+
+// Lazy-loaded AgentPanel emits its own separate JS bundle chunk.
+const AgentPanel = React.lazy(() => import('./pages/AgentPanel'));
 
 export default function App() {
   // Initialize Lenis smooth scrolling synced to GSAP ScrollTrigger unless reduced motion is set.
@@ -60,7 +61,24 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-          <Route path="/agent" element={<AgentPanel />} />
+          <Route
+            path="/agent"
+            element={
+              <ProtectedRoute requiredRole="agent">
+                <Suspense
+                  fallback={
+                    <main className="page-shell">
+                      <div className="dispatch-card mono" role="status">
+                        Loading agent tools…
+                      </div>
+                    </main>
+                  }
+                >
+                  <AgentPanel />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

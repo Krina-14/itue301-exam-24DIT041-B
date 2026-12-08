@@ -1,21 +1,83 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { gsap, useGSAP, prefersReducedMotion } from '../utils/gsapSetup';
+import { useAuth } from '../context/AuthContext';
+import { bookParcel, fetchHubs } from '../api/client';
 import StampBadge from '../components/StampBadge';
 
-// Sample operational hubs for Task 1 UI preview (replaced by GET /hubs in Task 2).
-const SAMPLE_HUBS = [
-  { _id: 'hub-amd', name: 'Ahmedabad Central Dispatch', city: 'Ahmedabad', pincode: '380001' },
-  { _id: 'hub-bdq', name: 'Vadodara Express Hub', city: 'Vadodara', pincode: '390001' },
-  { _id: 'hub-st', name: 'Surat Diamond City Hub', city: 'Surat', pincode: '395001' },
-];
-
-// Parcel booking desk with live derived tariff calculation during render.
+// Parcel booking desk wired to GET /hubs and POST /parcels with live derived tariff calculation.
 export default function BookParcelPage() {
-  const [originHubId, setOriginHubId] = useState(SAMPLE_HUBS[0]._id);
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
+  const confirmStampRef = useRef(null);
+
+  const [hubs, setHubs] = useState([]);
+  const [hubsLoading, setHubsLoading] = useState(true);
+  const [originHubId, setOriginHubId] = useState('');
   const [destinationCity, setDestinationCity] = useState('');
   const [weightKg, setWeightKg] = useState('');
   const [serviceType, setServiceType] = useState('standard');
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [bookedParcel, setBookedParcel] = useState(null);
   const [slamKey, setSlamKey] = useState(0);
-  const [bookedMsg, setBookedMsg] = useState('');
+
+  // Fetch dispatch hubs from backend on mount; pre-select the first operational hub.
+  useEffect(() => {
+    let active = true;
+
+    async function loadHubs() {
+      try {
+        const data = await fetchHubs();
+        if (!active) return;
+        const list = data.hubs || [];
+        setHubs(list);
+        const firstOperational = list.find((h) => h.isOperational);
+        if (firstOperational) {
+          setOriginHubId(firstOperational._id);
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.message || 'Unable to load dispatch hubs.');
+        }
+      } finally {
+        if (active) {
+          setHubsLoading(false);
+        }
+      }
+    }
+
+    loadHubs();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Stamp-slam GSAP animation on the big confirmation rubber stamp when a parcel is booked.
+  useGSAP(
+    () => {
+      if (!bookedParcel || prefersReducedMotion() || !confirmStampRef.current) {
+        return;
+      }
+
+      gsap
+        .timeline()
+        .fromTo(
+          confirmStampRef.current,
+          { scale: 2, opacity: 0, rotation: -10 },
+          { scale: 1, opacity: 1, rotation: -1.5, duration: 0.35, ease: 'power3.in' }
+        )
+        .to(confirmStampRef.current, {
+          x: 4,
+          duration: 0.04,
+          yoyo: true,
+          repeat: 3,
+          clearProps: 'x',
+        });
+    },
+    { dependencies: [slamKey], scope: confirmStampRef }
+  );
 
   // Derive estimated charge directly during render (no extra state or useEffect).
   const parsedWeight = parseFloat(weightKg);
@@ -24,19 +86,37 @@ export default function BookParcelPage() {
     ? Math.round((50 + 20 * parsedWeight) * (serviceType === 'express' ? 1.5 : 1))
     : null;
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    const payload = {
-      originHubId,
-      destinationCity,
-      weightKg: parsedWeight,
-      serviceType,
-      estimatedCharge: estimate,
-    };
-    // API wiring happens in Task 2; stub logs payload and triggers stamp slam feedback.
-    console.log('[Task 1 stub] book parcel:', payload);
-    setSlamKey((prev) => prev + 1);
-    setBookedMsg(`Dispatch slip logged for ${destinationCity || 'destination'} (₹${estimate ?? 0}).`);
+    setError('');
+    setSubmitting(true);
+
+    try {
+      // Never send charge; server calculates charge and generates trackingId.
+      const data = await bookParcel(
+        {
+          originHubId,
+          destinationCity,
+          weightKg: Number(weightKg),
+          serviceType,
+        },
+        token
+      );
+
+      setBookedParcel(data.parcel);
+      setSlamKey((prev) => prev + 1);
+      setDestinationCity('');
+      setWeightKg('');
+    } catch (err) {
+      if (err.status === 401) {
+        logout();
+        navigate('/');
+        return;
+      }
+      setError(err.message || 'Unable to book parcel.');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -64,13 +144,23 @@ export default function BookParcelPage() {
               className="field-select"
               value={originHubId}
               onChange={(e) => setOriginHubId(e.target.value)}
+              disabled={hubsLoading}
               required
             >
-              {SAMPLE_HUBS.map((hub) => (
-                <option key={hub._id} value={hub._id}>
-                  {hub.name} — {hub.city} ({hub.pincode})
-                </option>
-              ))}
+              {hubsLoading ? (
+                <option value="">Loading dispatch hubs…</option>
+              ) : (
+                hubs.map((hub) => (
+                  <option
+                    key={hub._id}
+                    value={hub._id}
+                    disabled={!hub.isOperational}
+                  >
+                    {hub.name} — {hub.city} ({hub.pincode})
+                    {!hub.isOperational ? ' [Non-operational]' : ''}
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -175,19 +265,29 @@ export default function BookParcelPage() {
               </div>
             </div>
 
-            <button type="submit" className="btn btn--stamp">
-              Issue Waybill
+            <button
+              type="submit"
+              className="btn btn--stamp"
+              disabled={submitting || hubsLoading || !originHubId}
+            >
+              {submitting ? 'Dispatching…' : 'Issue Waybill'}
             </button>
           </div>
+
+          {error && (
+            <div className="error-stamp" role="alert">
+              <strong>DISPATCH ERROR:</strong> {error}
+            </div>
+          )}
         </form>
 
-        {/* Side receipt slip preview */}
+        {/* Side receipt & big rubber-stamp booking confirmation */}
         <aside className="dispatch-card dispatch-card--paper" style={{ transform: 'rotate(1deg)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="eyebrow">Tariff Formula</span>
             <StampBadge
-              text={slamKey > 0 ? 'BOOKED' : 'READY'}
-              color={slamKey > 0 ? 'var(--forest)' : 'var(--ink)'}
+              text={bookedParcel ? 'BOOKED' : 'READY'}
+              color={bookedParcel ? 'var(--forest)' : 'var(--ink)'}
               rotate={-4}
               slamKey={slamKey}
             />
@@ -197,10 +297,29 @@ export default function BookParcelPage() {
             <strong>Express</strong> applies a <strong>1.5×</strong> multiplier rounded to the
             nearest rupee (e.g., 2 kg express = <span className="mono">₹135</span>).
           </p>
-          {bookedMsg && (
-            <p className="mono" style={{ fontSize: '0.82rem', color: 'var(--forest)', marginTop: '1rem' }}>
-              {bookedMsg}
-            </p>
+
+          {bookedParcel && (
+            <div ref={confirmStampRef} className="booking-confirm-stamp" role="status">
+              <div className="eyebrow" style={{ color: 'var(--forest)', fontSize: '0.7rem' }}>
+                Official Tracking Receipt
+              </div>
+              <div
+                className="mono"
+                style={{
+                  fontSize: '1.35rem',
+                  fontWeight: 500,
+                  marginTop: '0.3rem',
+                  color: 'var(--ink)',
+                  wordBreak: 'break-all',
+                }}
+              >
+                {bookedParcel.trackingId}
+              </div>
+              <div className="mono" style={{ fontSize: '0.84rem', marginTop: '0.45rem' }}>
+                Dest: {bookedParcel.destinationCity} • ₹{bookedParcel.charge} (
+                {bookedParcel.serviceType})
+              </div>
+            </div>
           )}
         </aside>
       </div>

@@ -594,3 +594,62 @@ svg {
     transform: none !important;
   }
 }
+
+/* Stamp-style inline error note */
+.error-stamp {
+  border: 2px dashed var(--stamp);
+  background: rgba(228, 71, 43, 0.1);
+  color: var(--ink);
+  padding: 0.75rem 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  margin-top: 0.9rem;
+  transform: rotate(-0.6deg);
+}
+
+/* Big confirmation rubber stamp box after booking */
+.booking-confirm-stamp {
+  border: 4px double var(--forest);
+  background: rgba(47, 107, 79, 0.08);
+  padding: 1.2rem;
+  margin-top: 1.15rem;
+  transform: rotate(-1.5deg);
+  box-shadow: 4px 4px 0 var(--forest);
+}
+
+/* Animated parcel-on-conveyor loader */
+.conveyor-loader {
+  background: var(--paper-2);
+  border: 2px solid var(--ink);
+  box-shadow: var(--shadow-hard);
+  padding: 2rem 1.5rem;
+  margin-top: 1.75rem;
+  max-width: 520px;
+}
+
+.conveyor-box {
+  animation: conveyorMove 1.6s ease-in-out infinite;
+}
+
+@keyframes conveyorMove {
+  0% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(170px);
+  }
+  100% {
+    transform: translateX(0px);
+  }
+}
+
+/* Empty state card */
+.empty-ledger {
+  background: var(--paper-2);
+  border: 2px dashed var(--ink);
+  box-shadow: var(--shadow-hard);
+  padding: 2.25rem 1.5rem;
+  margin-top: 1.75rem;
+  max-width: 540px;
+  text-align: center;
+}

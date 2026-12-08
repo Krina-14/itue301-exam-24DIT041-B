@@ -18,7 +18,7 @@ export default function AgentPanel() {
         <p style={{ marginBottom: 0 }}>
           Placeholder desk for advancing parcel stages (<code>booked</code> →{' '}
           <code>in-transit</code> → <code>out-for-delivery</code> → <code>delivered</code>) and
-          toggling operational hubs. Live controls will be wired in Task 2.
+          toggling operational hubs.
         </p>
       </section>
     </main>

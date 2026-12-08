@@ -25,6 +25,7 @@ export default function ParcelCard({
   status,
   charge,
   onCancel,
+  originHub,
 }) {
   const pillBg = STATUS_COLORS[status] || '#9A8F83';
   const pillText = STATUS_TEXT_COLORS[status] || '#2B1D14';
@@ -60,6 +61,11 @@ export default function ParcelCard({
         >
           {destinationCity}
         </h3>
+        {originHub?.name && (
+          <div className="mono" style={{ fontSize: '0.76rem', opacity: 0.8, marginTop: '0.25rem' }}>
+            From: {originHub.name}
+          </div>
+        )}
       </div>
 
       <div
