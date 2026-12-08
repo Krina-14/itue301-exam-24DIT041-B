@@ -1,0 +1,262 @@
+{
+  "info": {
+    "_postman_id": "swiftparcel-exam-collection-v1",
+    "name": "SwiftParcel Exam API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5001/api/v1" },
+    { "key": "customerToken", "value": "" },
+    { "key": "agentToken", "value": "" },
+    { "key": "hubId", "value": "6b17bf539c4d663719c09049" },
+    { "key": "nonOpHubId", "value": "6b17bf539c4d663719c0904c" },
+    { "key": "parcelId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Register",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Test\",\n  \"email\": \"t@t.com\",\n  \"password\": \"Pass@123\",\n  \"phone\": \"9999999999\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/register",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "register"]
+        }
+      }
+    },
+    {
+      "name": "Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.token) { pm.collectionVariables.set('customerToken', json.token); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"t@t.com\",\n  \"password\": \"Pass@123\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "Login Agent",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.token) { pm.collectionVariables.set('agentToken', json.token); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"agent@swiftparcel.com\",\n  \"password\": \"Agent@123\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "Get Hubs",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (Array.isArray(json.hubs)) {",
+              "  const op = json.hubs.find(h => h.isOperational);",
+              "  const closed = json.hubs.find(h => !h.isOperational);",
+              "  if (op) pm.collectionVariables.set('hubId', op._id);",
+              "  if (closed) pm.collectionVariables.set('nonOpHubId', closed._id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/hubs",
+          "host": ["{{baseUrl}}"],
+          "path": ["hubs"]
+        }
+      }
+    },
+    {
+      "name": "Toggle Hub",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            { "key": "token", "value": "{{agentToken}}", "type": "string" }
+          ]
+        },
+        "method": "PATCH",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/hubs/{{hubId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["hubs", "{{hubId}}"]
+        }
+      }
+    },
+    {
+      "name": "Book Parcel",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.parcel && json.parcel._id) { pm.collectionVariables.set('parcelId', json.parcel._id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            { "key": "token", "value": "{{customerToken}}", "type": "string" }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"originHubId\": \"{{hubId}}\",\n  \"destinationCity\": \"Delhi\",\n  \"weightKg\": 2,\n  \"serviceType\": \"express\",\n  \"charge\": 1\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/parcels",
+          "host": ["{{baseUrl}}"],
+          "path": ["parcels"]
+        }
+      }
+    },
+    {
+      "name": "Book Parcel (400 Weight 50)",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            { "key": "token", "value": "{{customerToken}}", "type": "string" }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"originHubId\": \"{{hubId}}\",\n  \"destinationCity\": \"Delhi\",\n  \"weightKg\": 50,\n  \"serviceType\": \"express\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/parcels",
+          "host": ["{{baseUrl}}"],
+          "path": ["parcels"]
+        }
+      }
+    },
+    {
+      "name": "My Parcels",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            { "key": "token", "value": "{{customerToken}}", "type": "string" }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/parcels/my",
+          "host": ["{{baseUrl}}"],
+          "path": ["parcels", "my"]
+        }
+      }
+    },
+    {
+      "name": "Cancel Parcel",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            { "key": "token", "value": "{{customerToken}}", "type": "string" }
+          ]
+        },
+        "method": "PATCH",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/parcels/{{parcelId}}/cancel",
+          "host": ["{{baseUrl}}"],
+          "path": ["parcels", "{{parcelId}}", "cancel"]
+        }
+      }
+    },
+    {
+      "name": "Update Status",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            { "key": "token", "value": "{{agentToken}}", "type": "string" }
+          ]
+        },
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"in-transit\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/parcels/{{parcelId}}/status",
+          "host": ["{{baseUrl}}"],
+          "path": ["parcels", "{{parcelId}}", "status"]
+        }
+      }
+    }
+  ]
+}
