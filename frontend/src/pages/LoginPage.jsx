@@ -252,7 +252,7 @@ export default function LoginPage() {
           </div>
 
           {/* Customer tab supports Login + Register; Staff tab is Login only */}
-          {accountTab === 'customer' ? (
+          {accountTab === 'customer' && (
             <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1.1rem' }}>
               <button
                 type="button"
@@ -277,19 +277,6 @@ export default function LoginPage() {
                 Register
               </button>
             </div>
-          ) : (
-            <p
-              className="mono"
-              style={{
-                fontSize: '0.76rem',
-                background: 'var(--paper)',
-                border: '1px dashed var(--ink)',
-                padding: '0.55rem 0.65rem',
-                margin: '0 0 1rem',
-              }}
-            >
-              Agent: agent@swiftparcel.com / Agent@123, Admin: admin@swiftparcel.com / Admin@123
-            </p>
           )}
 
           <form onSubmit={handleSubmit}>
