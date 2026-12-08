@@ -5,7 +5,7 @@ const cors = require('cors');
 // 1. Load environment variables before anything else reads process.env.
 require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 
-// 2. Database connector and once-registered notification listener (TODO stub until Task 5).
+// 2. Database connector and once-registered notification listener.
 const connectDB = require('./config/db');
 require('./listeners/notificationListener');
 
@@ -19,8 +19,8 @@ const parcelRoutes = require('./routes/parcelRoutes');
 
 const app = express();
 
-// 3. Global middleware order: CORS -> request logger -> JSON body parser.
-app.use(cors());
+// 3. Global middleware order: CORS (exposing X-Cache to browser) -> request logger -> JSON body parser.
+app.use(cors({ exposedHeaders: ['X-Cache'] }));
 app.use(requestLogger);
 app.use(express.json());
 

@@ -1,5 +1,7 @@
 const Hub = require('../models/Hub');
 const Parcel = require('../models/Parcel');
+const Customer = require('../models/Customer');
+const parcelEvents = require('../events/parcelEvents');
 const { calculateCharge } = require('../utils/charge');
 const { generateTrackingId } = require('../utils/trackingId');
 const { canCancel, nextStatusAllowed } = require('../utils/parcelRules');
@@ -41,6 +43,14 @@ async function createParcel(req, res, next) {
     });
 
     await parcel.populate('originHubId', 'name city');
+
+    // Look up customer email and fire non-blocking booking notification before responding.
+    const customer = await Customer.findById(req.user.id).select('email');
+    parcelEvents.emit('parcel-booked', {
+      trackingId: parcel.trackingId,
+      destinationCity: parcel.destinationCity,
+      email: customer ? customer.email : 'unknown',
+    });
 
     return res.status(201).json({
       success: true,

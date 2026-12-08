@@ -1,10 +1,24 @@
 const Hub = require('../models/Hub');
+const cache = require('../utils/cache');
 
-// Lists all dispatch hubs sorted alphabetically for booking dropdowns and status boards.
+const HUBS_CACHE_KEY = 'hubs:all';
+
+// Lists all dispatch hubs sorted alphabetically, serving from node-cache when available.
 async function listHubs(req, res, next) {
   try {
-    // TODO (Task 5): check node-cache for cached hubs list before querying MongoDB.
-    const hubs = await Hub.find().sort({ name: 1 });
+    const cachedHubs = cache.get(HUBS_CACHE_KEY);
+    if (cachedHubs) {
+      res.set('X-Cache', 'HIT');
+      return res.status(200).json({
+        success: true,
+        hubs: cachedHubs,
+      });
+    }
+
+    // Cache miss: query MongoDB, cache plain objects for 60s, and mark header as MISS.
+    const hubs = await Hub.find().sort({ name: 1 }).lean();
+    cache.set(HUBS_CACHE_KEY, hubs);
+    res.set('X-Cache', 'MISS');
 
     return res.status(200).json({
       success: true,
@@ -15,7 +29,7 @@ async function listHubs(req, res, next) {
   }
 }
 
-// Toggles a hub's isOperational flag; restricted to agents.
+// Toggles a hub's isOperational flag and invalidates the cached hubs list; restricted to agents.
 async function toggleHubOperational(req, res, next) {
   try {
     const hub = await Hub.findById(req.params.id);
@@ -30,7 +44,9 @@ async function toggleHubOperational(req, res, next) {
     hub.isOperational = !hub.isOperational;
     await hub.save();
 
-    // TODO (Task 5): invalidate cached hubs list after toggling status.
+    // Delete the cached hub list so the next GET /hubs fetches fresh data from MongoDB.
+    cache.del(HUBS_CACHE_KEY);
+
     return res.status(200).json({
       success: true,
       hub,
